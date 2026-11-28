@@ -1,0 +1,79 @@
+name: Build, deploy and screenshots
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: build
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Prepare site
+        run: |
+          pip install pillow
+          mkdir -p /tmp/site
+          rsync -a --exclude .git --exclude .github ./ /tmp/site/
+          python .github/store/icons.py /tmp/site
+          touch /tmp/site/.nojekyll
+          ls -la /tmp/site
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: /tmp/site
+      - id: deployment
+        uses: actions/deploy-pages@v5
+
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: |
+          pip install playwright pillow
+          python -m playwright install --with-deps chromium
+          sudo apt-get update -q
+          sudo apt-get install -y fonts-noto-cjk fonts-inter || sudo apt-get install -y fonts-noto-cjk
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias><family>sans-serif</family><prefer><family>Inter</family><family>Noto Sans CJK JP</family></prefer></alias>
+            <alias><family>system-ui</family><prefer><family>Inter</family><family>Noto Sans CJK JP</family></prefer></alias>
+          </fontconfig>
+          XML
+          fc-cache -f
+      - name: Screenshots
+        run: |
+          python .github/store/icons.py .
+          python -m http.server 8765 --bind 127.0.0.1 > /dev/null 2>&1 &
+          sleep 2
+          APP=http://localhost:8765/ OUT=/tmp/shots python .github/store/shots.py
+          cp icon-512.png /tmp/shots/icon-512.png
+          ls -la /tmp/shots
+      - name: Publish to store-assets branch
+        run: |
+          cd /tmp/shots
+          git init -q -b store-assets
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Store screenshots"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" store-assets
