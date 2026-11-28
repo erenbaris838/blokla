@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en" data-theme="night">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Blokla — Block Puzzle</title>
+<meta name="description" content="A relaxing block puzzle. Drag blocks onto the board, fill rows and columns to clear them, chain combos and beat your best score. Free, no ads, works offline.">
+<meta name="theme-color" content="#151a3d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--font:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans CJK JP","Hiragino Sans",sans-serif}
+html[data-theme=night]{--bg1:#0f1433;--bg2:#2a1b5e;--fg:#fff;--muted:#aeb4e8;--panel:#1b2150;--panel2:#252c66;--line:rgba(255,255,255,.1);--accent:#ffb020;--accent2:#ff7a3d;--accentFg:#2a1600;--scrim:rgba(6,8,26,.6)}
+html[data-theme=wood]{--bg1:#f5e6c8;--bg2:#e0bd88;--fg:#3b2716;--muted:#7a5a3a;--panel:#fff7e8;--panel2:#f3e3c4;--line:rgba(59,39,22,.14);--accent:#d9483b;--accent2:#b8322a;--accentFg:#fff;--scrim:rgba(48,30,12,.45)}
+html[data-theme=candy]{--bg1:#ffe4f2;--bg2:#ddd7ff;--fg:#3a2a4d;--muted:#7b6a92;--panel:#fff;--panel2:#f5effc;--line:rgba(58,42,77,.12);--accent:#ff5c8a;--accent2:#e2407a;--accentFg:#fff;--scrim:rgba(58,42,77,.35)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{font-family:var(--font);color:var(--fg);background:linear-gradient(160deg,var(--bg1),var(--bg2));background-attachment:fixed;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+#bgfx{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+#bgfx i{position:absolute;border-radius:22%;opacity:.16;animation:float linear infinite}
+@keyframes float{from{transform:translateY(110vh) rotate(0)}to{transform:translateY(-20vh) rotate(260deg)}}
+#game{position:fixed;inset:0;display:flex;flex-direction:column;z-index:1}
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:max(10px,env(safe-area-inset-top)) 14px 4px;gap:8px}
+.ib{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--panel);box-shadow:0 2px 0 var(--line)}
+.ib svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+.scorebox{text-align:center;line-height:1}
+.lbl{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.score{font-size:40px;font-weight:900;font-variant-numeric:tabular-nums;margin-top:2px}
+.bestbox{justify-self:end;display:flex;align-items:center;gap:6px;font-weight:800;font-size:18px;background:var(--panel);padding:8px 12px;border-radius:14px;font-variant-numeric:tabular-nums}
+.bestbox svg{width:20px;height:20px;fill:var(--accent)}
+.stage{position:relative;flex:1;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.hint{position:absolute;left:50%;top:6px;transform:translateX(-50%);max-width:min(92vw,560px);background:var(--panel);color:var(--fg);padding:10px 16px;border-radius:14px;font-size:14px;line-height:1.4;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.18);pointer-events:none}
+.hint small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.screen{position:fixed;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+.homein{width:min(420px,100%);display:flex;flex-direction:column;align-items:center;gap:26px}
+.logo{text-align:center}
+.lb{display:grid;grid-template-columns:repeat(3,34px);gap:5px;justify-content:center;margin:0 auto 14px}
+.lb i{width:34px;height:34px;border-radius:9px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.18),inset 0 4px 0 rgba(255,255,255,.25)}
+.lb i.e{background:rgba(0,0,0,.18);box-shadow:none}
+h1{margin:0;font-size:56px;font-weight:900;letter-spacing:-.02em}
+.logo p{margin:6px 0 0;color:var(--muted);font-size:16px}
+.menu{width:100%;display:flex;flex-direction:column;gap:12px}
+.btn{width:100%;min-height:56px;border-radius:18px;background:var(--panel);font-weight:800;font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px 16px;box-shadow:0 4px 0 var(--line);transition:transform .08s}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 var(--line)}
+.btn small{font-size:13px;font-weight:600;color:var(--muted)}
+.btn.primary{background:linear-gradient(180deg,var(--accent),var(--accent2));color:var(--accentFg);min-height:68px;font-size:22px;box-shadow:0 5px 0 rgba(0,0,0,.22)}
+.btn.primary small{color:inherit;opacity:.8}
+.btn.daily{flex-direction:row;justify-content:flex-start;gap:14px;text-align:left}
+.btn.daily .cal{width:44px;height:44px;border-radius:12px;background:var(--panel2);display:grid;place-items:center;font-size:20px;font-weight:900;flex:none}
+.btn.daily span{display:flex;flex-direction:column;gap:2px}
+.row{display:flex;gap:12px}
+.row .btn{min-height:52px;font-size:16px;flex-direction:row;gap:8px}
+.row .btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+footer{color:var(--muted);font-size:13px;text-align:center;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center}
+footer a{color:inherit}
+#installBtn{font-weight:700;color:var(--fg);background:var(--panel);padding:6px 12px;border-radius:10px}
+.sheet{position:fixed;inset:0;z-index:5;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;transition:opacity .18s}
+.sheet.on{opacity:1}
+.card{width:min(400px,100%);max-height:calc(100% - 20px);overflow:auto;background:var(--panel);color:var(--fg);border-radius:24px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.35);transform:translateY(14px) scale(.98);transition:transform .2s}
+.sheet.on .card{transform:none}
+.card h2{margin:0 0 14px;font-size:26px;font-weight:900;text-align:center}
+.card .btn{margin-top:10px;background:var(--panel2)}
+.card .btn.primary{background:linear-gradient(180deg,var(--accent),var(--accent2))}
+.big{font-size:60px;font-weight:900;text-align:center;line-height:1;font-variant-numeric:tabular-nums}
+.sub{text-align:center;color:var(--muted);font-weight:700;margin-top:6px}
+.badge{display:block;width:max-content;margin:0 auto 10px;background:linear-gradient(180deg,var(--accent),var(--accent2));color:var(--accentFg);padding:6px 14px;border-radius:999px;font-weight:900;font-size:15px;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.06)}}
+.resc{margin-top:16px;padding:12px;border-radius:16px;background:var(--panel2);display:flex;gap:12px;align-items:center}
+.resc p{margin:0;font-size:13px;color:var(--muted);flex:1}
+.resc .btn{margin:0;width:auto;min-height:44px;padding:8px 16px;font-size:16px;background:var(--panel)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.st{background:var(--panel2);border-radius:16px;padding:14px;text-align:center}
+.st b{display:block;font-size:26px;font-weight:900;font-variant-numeric:tabular-nums}
+.st span{font-size:12.5px;color:var(--muted);font-weight:700}
+.set{display:flex;align-items:center;justify-content:space-between;padding:12px 2px;border-bottom:1px solid var(--line);font-weight:700;gap:12px}
+.tog{width:52px;height:30px;border-radius:99px;background:var(--line);position:relative;flex:none}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
+.tog[aria-checked=true]{background:var(--accent)}
+.tog[aria-checked=true]::after{transform:translateX(22px)}
+.themes{display:flex;gap:8px}
+.th{width:44px;height:44px;border-radius:12px;border:3px solid transparent;display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:5px}
+.th[aria-pressed=true]{border-color:var(--accent)}
+.th i{border-radius:3px}
+select{font:inherit;font-weight:700;color:var(--fg);background:var(--panel2);border:0;border-radius:10px;padding:8px 10px;max-width:60%}
+.toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:6;background:var(--panel);color:var(--fg);padding:12px 18px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-weight:700;max-width:min(92vw,520px);text-align:center;line-height:1.4}
+@media (min-width:1100px) and (min-height:760px){.homein{zoom:1.45}.top{zoom:1.35}.card{zoom:1.3}.toast{zoom:1.3;top:110px}.hint{zoom:1.2}}
+@media (max-height:560px){.homein{gap:14px}.lb{display:none}h1{font-size:40px}}
+@media (prefers-reduced-motion:reduce){#bgfx i{animation:none}.badge{animation:none}}
+</style>
+</head>
+<body>
+<div id="bgfx" aria-hidden="true"></div>
+<main id="game" hidden>
+  <header class="top">
+    <button id="menuBtn" class="ib" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+    <div class="scorebox"><div id="modeLbl" class="lbl">Score</div><div id="scoreVal" class="score">0</div></div>
+    <div class="bestbox" id="bestBox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 11H5z"/></svg><span id="bestVal">0</span></div>
+  </header>
+  <div class="stage"><canvas id="cv"></canvas><div id="hint" class="hint" hidden></div></div>
+</main>
+<section id="home" class="screen">
+  <div class="homein">
+    <div class="logo">
+      <div class="lb" aria-hidden="true"><i style="background:#ff5d73"></i><i style="background:#ffd84d"></i><i class="e"></i><i style="background:#5fe08a"></i><i style="background:#3fc6ff"></i><i style="background:#8b7bff"></i><i class="e"></i><i style="background:#ffa94d"></i><i style="background:#ff6fd8"></i></div>
+      <h1>Blokla</h1>
+      <p id="tagline"></p>
+    </div>
+    <div class="menu">
+      <button id="playBtn" class="btn primary"><span id="playLbl"></span><small id="playSub" hidden></small></button>
+      <button id="newBtn" class="btn" hidden></button>
+      <button id="dailyBtn" class="btn daily"><div class="cal" id="calDay"></div><span><b id="dailyLbl"></b><small id="dailySub"></small></span></button>
+      <div class="row">
+        <button id="statsBtn" class="btn"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg><span id="statsLbl"></span></button>
+        <button id="setBtn" class="btn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span id="setLbl"></span></button>
+      </div>
+    </div>
+    <footer><span id="footTxt"></span><span>·</span><a id="privLink" href="privacy.html" target="_blank" rel="noopener"></a><button id="installBtn" hidden></button></footer>
+  </div>
+</section>
+<div id="sheet" class="sheet" hidden><div class="card" role="dialog" aria-modal="true"></div></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="lang.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
